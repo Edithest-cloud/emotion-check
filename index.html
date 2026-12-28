@@ -181,6 +181,38 @@ var BODY_ANCHORS = [
     {lv:"明显", txt:"几乎不想动，或明显坐不住"}]}
 ];
 
+// 理解他人模式：可观察的外显身体行为/动作习惯（观察者能真实看到的）
+var OBSERVABLE_BEHAVIORS = [
+  {name:"手的动作", opts:[
+    {lv:"没有", txt:"我没太注意对方手在做什么"},
+    {lv:"偶尔", txt:"我会注意到对方摩挲手指、搓手、转笔之类的小动作"},
+    {lv:"经常", txt:"我经常看对方的手，比如握拳、绞手指、敲桌面"}]},
+  {name:"身体的晃动", opts:[
+    {lv:"没有", txt:"我没注意对方身体会不会晃动"},
+    {lv:"偶尔", txt:"我会注意到对方抖腿、坐不住、前后晃"},
+    {lv:"经常", txt:"我经常观察对方有没有走来走去、频繁换姿势"}]},
+  {name:"姿势", opts:[
+    {lv:"没有", txt:"我没注意对方怎么坐、怎么站"},
+    {lv:"偶尔", txt:"我会注意到对方抱臂、缩肩、身体后仰这类姿势"},
+    {lv:"经常", txt:"我经常看对方是朝向我还是转开、身体紧绷还是放松"}]},
+  {name:"脸的朝向", opts:[
+    {lv:"没有", txt:"我没注意对方在看哪里"},
+    {lv:"偶尔", txt:"我会注意到对方是看着我、看别处，还是看手机"},
+    {lv:"经常", txt:"我经常观察对方的眼神和视线方向"}]},
+  {name:"说话的快慢", opts:[
+    {lv:"没有", txt:"我只听内容，没注意语速"},
+    {lv:"偶尔", txt:"我会注意到对方说话变快、变慢、变短"},
+    {lv:"经常", txt:"我经常留意对方的语速、停顿和音量变化"}]},
+  {name:"脸上的变化", opts:[
+    {lv:"没有", txt:"我没太注意对方的表情"},
+    {lv:"偶尔", txt:"我会注意到对方嘴角、眉毛、眉头的变化"},
+    {lv:"经常", txt:"我经常观察对方的表情和脸的细微变化"}]},
+  {name:"靠近或远离", opts:[
+    {lv:"没有", txt:"我没注意对方离我是近是远"},
+    {lv:"偶尔", txt:"我会注意到对方有没有靠近、后退、转身"},
+    {lv:"经常", txt:"我经常留意对方身体的远近和朝向变化"}]}
+];
+
 // 8 组细粒度对比对（自测模式用）
 var PAIRS = [
   {a:"身体收紧，像在等什么坏事发生", b:"坐不住，但说不清在怕什么", tagA:"紧绷", tagB:"不安", common:"身体收紧/躁动", diff:"更偏向「在等坏事」还是「说不清怕什么」"},
@@ -272,7 +304,7 @@ function renderLayer(){
   var pct = Math.round(currentLayer/(totalLayers)*100);
   document.getElementById('pbar').style.width = pct + '%';
 
-  if (currentLayer===0){ renderBody(body); setTop('身体信号','第 1 层 / 3'); }
+  if (currentLayer===0){ renderBody(body); setTop(mode==='self'?'身体信号':'观察动作','第 1 层 / 3'); }
   else if (currentLayer===1){ renderVA(body); setTop('整体状态定位','第 2 层 / 3'); }
   else if (currentLayer===2){
     if (mode==='self'){ renderPairs(body); setTop('细粒度状态','第 3 层 / 3'); }
@@ -282,14 +314,16 @@ function renderLayer(){
 }
 function setTop(t,step){ document.getElementById('topTitle').textContent = t; document.getElementById('stepLabel').textContent = step; }
 
-// 第1层：身体信号（带完整描述）
+// 第1层：自测=身体信号；理解他人=可观察的身体行为/动作习惯
 function renderBody(body){
-  var intro = mode==='self'
+  var isSelf = mode==='self';
+  var list = isSelf ? BODY_ANCHORS : OBSERVABLE_BEHAVIORS;
+  var intro = isSelf
     ? '下面每个部位有三个选项。先读选项里那句具体的描述，再选最接近你此刻状态的一项。没有正确答案，不确定可以跳过。'
-    : '回想一个你最近想理解对方情绪的场景。下面每个部位，选出「你通常会不会注意对方这个部位的变化」。这是了解你的观察习惯，没有对错。';
+    : '回想一个你最近想理解对方情绪的场景。下面是一些<b>你能看到的身体动作</b>，选出「你通常会注意哪些」。这是了解你的观察习惯，没有对错。';
 
-  var h = '<div class="card"><h2>'+(mode==='self'?'身体信号检查':'观察习惯检查')+'</h2><p class="hint">'+intro+'</p>';
-  BODY_ANCHORS.forEach(function(a, i){
+  var h = '<div class="card"><h2>'+(isSelf?'身体信号检查':'你观察对方哪些动作')+'</h2><p class="hint">'+intro+'</p>';
+  list.forEach(function(a, i){
     h += '<div class="anchor"><div class="name">'+a.name+'</div><div class="opts">';
     a.opts.forEach(function(o, j){
       var on = answers.body[i]===j ? 'on':'';
@@ -411,9 +445,10 @@ function finish(){
 
 function collectBodySignals(){
   var signals = [];
-  BODY_ANCHORS.forEach(function(a, i){
-    if (answers.body[i]===2) signals.push(a.name+'——明显');
-    else if (answers.body[i]===1) signals.push(a.name+'——有一点');
+  var list = mode==='self' ? BODY_ANCHORS : OBSERVABLE_BEHAVIORS;
+  list.forEach(function(a, i){
+    if (answers.body[i]===2) signals.push(a.name+'——'+(mode==='self'?'明显':'经常注意'));
+    else if (answers.body[i]===1) signals.push(a.name+'——'+(mode==='self'?'有一点':'偶尔注意'));
   });
   return signals;
 }
@@ -504,13 +539,13 @@ function buildUnderstandResult(){
   h += '<div class="kv"><span class="k">选择不确定</span><span class="v">'+uncertain+' 次</span></div>';
   h += '</div>';
 
-  // 观察习惯提示（第1层身体观察）
+  // 观察习惯提示（第1层：可观察的动作）
   var bodySignals = collectBodySignals();
-  h += '<div class="card"><h2>你通常注意的身体线索</h2>';
+  h += '<div class="card"><h2>你通常注意的动作线索</h2>';
   if (bodySignals.length===0){
-    h += '<p class="muted">你目前不太依赖身体线索来判断他人。这很正常——下面会有方法帮你练习。</p>';
+    h += '<p class="muted">你目前不太注意对方的具体动作。这很正常——下面会有方法帮你练习观察。</p>';
   } else {
-    h += '<p class="muted">你平时会更注意对方这些部位的变化：</p>';
+    h += '<p class="muted">你平时会更注意对方这些动作：</p>';
     bodySignals.forEach(function(s){ h += '<div class="chip">'+s+'</div>'; });
   }
   h += '</div>';
@@ -519,7 +554,7 @@ function buildUnderstandResult(){
   h += '<div class="card"><h2>理解他人情绪的三个方法</h2>';
 
   h += '<div class="tip"><b>① 单一线索不可靠。</b>一个人叹气，可能难过，也可能只是累。不要只看一个信号就下结论。</div>';
-  h += '<div class="tip"><b>② 把几个线索放在一起看。</b>比如：语气 + 表情 + 身体姿势 + 刚才发生了什么。组合起来，判断会准确很多。</div>';
+  h += '<div class="tip"><b>② 把几个线索放在一起看。</b>比如：说话的语气 + 手上的动作 + 身体朝向 + 刚才发生了什么。组合起来，判断会准确很多。</div>';
   h += '<div class="tip"><b>③ 不确定是正常的，可以直接问。</b>如果实在拿不准，可以说：「我不太确定你现在的心情，如果你愿意告诉我，我会认真听。」这比猜错更好。</div>';
 
   // 针对性的建议
@@ -529,7 +564,7 @@ function buildUnderstandResult(){
   } else if (literal>=2){
     h += '<b>你可能更习惯听字面意思。</b>可以试试：下次对方说「没事」时，同时看一眼 ta 的语气和表情，看它们和「没事」这三个字是不是一致。不一致，可能就是有情绪没说出来。';
   } else if (uncertain>=3){
-    h += '<b>你经常感到不确定，这其实是好的起点。</b>不确定说明你没有急着下结论。可以练习：先观察一个具体线索（比如对方肩膀有没有紧绷），再观察第二个，慢慢组合。';
+    h += '<b>你经常感到不确定，这其实是好的起点。</b>不确定说明你没有急着下结论。可以练习：先观察一个具体动作（比如对方有没有抖腿、摩挲手指），再观察第二个，慢慢组合。';
   } else {
     h += '<b>你已经在尝试用线索判断了。</b>下一步可以练习：每次先找「至少两个」线索再下结论，而不是一个。';
   }
