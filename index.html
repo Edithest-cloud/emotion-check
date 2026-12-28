@@ -296,39 +296,86 @@ var EMOTION_PROFILES = {
   }
 };
 
-// 理解他人模式：弦外之音微情境（测「依据什么线索判断」）
+// 理解他人模式：弦外之音微情境（每个选项对应一个情绪方向，用于推断「对方可能是什么情绪」）
+// 选项用「可观察的行为描述」，情绪 key(e) 只用于内部推断，不显示给用户
 var SCENES = [
-  {q:"对方说「没事」，语气短促。你主要依据什么来判断 ta 的状态？", opts:[
-    "我注意 ta 的嘴角是不是往下压，以及之后有没有继续说话",
-    "我听 ta 的语气和平时比有没有变化",
-    "我主要听 ta 说的字面内容，就是「没事」",
-    "我不太确定，需要更多线索"]},
-  {q:"对方回消息比平时慢很多。你会怎么判断？", opts:[
-    "我会看 ta 平时回消息的速度，再和今天对比",
-    "我会看 ta 回复的字数有没有变少",
-    "我会想 ta 是不是在忙别的事",
-    "我不确定，可能只是没看到消息"]},
-  {q:"对话中对方看向别处，并交叉了手臂。你会怎么理解？", opts:[
-    "我会同时看眼睛方向和手臂姿势，组合起来判断",
-    "我觉得看向别处就是不感兴趣",
-    "我觉得交叉手臂就是拒绝或防备",
-    "我不确定，这有很多种可能"]},
-  {q:"对方说「我没事」但叹了口气。你主要依据什么？", opts:[
-    "我会把「叹气」和「说没事」放在一起看，它们可能不一致",
-    "我只听 ta 说了「没事」，那就是没事",
-    "叹气一定是难过",
-    "我不确定"]},
-  {q:"对方突然变安静，不再接话。你会怎么理解？", opts:[
-    "我会看 ta 安静之后的眼神、身体姿态，还有刚才发生了什么",
-    "安静就是不想理我",
-    "安静就是在生气",
-    "我不确定，可能只是在想事情"]},
-  {q:"对方说「随便吧」但语气变硬。你依据什么判断？", opts:[
-    "我会把语气变化和说话内容放在一起看",
-    "「随便」就是真的无所谓",
-    "语气变硬就是生气了",
-    "我不确定"]}
+  {q:"对方说「没事」，语气短促。你观察到 ta 更接近下面哪种表现？", opts:[
+    {txt:"ta 嘴角往下压，说完之后没再说话", e:"sad"},
+    {txt:"ta 语气和平时差不多，之后继续聊了别的事", e:"calm"},
+    {txt:"ta 说完立刻换了话题，身体转向别处", e:"anxiety"},
+    {txt:"ta 语气变硬，语速变快", e:"anger"},
+    {txt:"我没注意到具体表现", e:null}]},
+  {q:"对方回消息比平时慢很多。你观察到什么？", opts:[
+    {txt:"ta 最近几天都这样，回复只有一两个字", e:"tired"},
+    {txt:"ta 说自己在忙，回复内容正常", e:"calm"},
+    {txt:"ta 突然变慢，回复也变得很敷衍", e:"sad"},
+    {txt:"ta 语气里带着不耐烦", e:"anger"},
+    {txt:"我没观察到可对比的「平时」", e:null}]},
+  {q:"对话中对方看向别处，并交叉了手臂。你观察到 ta 更接近哪种？", opts:[
+    {txt:"ta 眼睛看窗外，手臂交叉，说话变短", e:"suppress"},
+    {txt:"ta 只是看了一眼别处，很快又看回来", e:"calm"},
+    {txt:"ta 身体转向别处，频繁看手机", e:"anxiety"},
+    {txt:"ta 脸绷着，说话语气发硬", e:"anger"},
+    {txt:"我没注意到", e:null}]},
+  {q:"对方说「我没事」但叹了口气。你观察到什么？", opts:[
+    {txt:"ta 叹气后沉默，肩膀下垂", e:"sad"},
+    {txt:"ta 叹气后揉了揉眼睛，没什么精神", e:"tired"},
+    {txt:"ta 只是普通深呼吸，之后正常说话", e:"calm"},
+    {txt:"ta 叹气后语气发闷，像憋着什么", e:"suppress"},
+    {txt:"我没注意到叹气", e:null}]},
+  {q:"对方突然变安静，不再接话。你观察到 ta 更接近哪种？", opts:[
+    {txt:"ta 眼睛看向地面或手机，身体僵住", e:"sad"},
+    {txt:"ta 表情放松，像在想事情", e:"calm"},
+    {txt:"ta 脸绷着，把头转向一边", e:"anger"},
+    {txt:"ta 显得紧张，手在摩挲或摆弄东西", e:"anxiety"},
+    {txt:"我没观察到", e:null}]},
+  {q:"对方说「随便吧」但语气变硬。你观察到什么？", opts:[
+    {txt:"ta 语气变硬，语速变快，说完不再看这边", e:"anger"},
+    {txt:"ta 语气轻松，是真的无所谓", e:"calm"},
+    {txt:"ta 语气变硬但很快又恢复，还是不太高兴", e:"anxiety"},
+    {txt:"ta 说完后沉默，像不想再谈这件事", e:"suppress"},
+    {txt:"我没注意到语气变化", e:null}]}
 ];
+
+// 理解他人结果：他人视角解读库（对方可能经历 XX：外显行为 / 内在更多 / 你可以怎么做）
+var OTHER_PROFILES = {
+  "sad":{
+    name:"难过或低落", subs:["难过","灰心","失落","想一个人待着"],
+    outer:"人在难过或低落时，外显的行为常常是：说话变少变短、叹气、肩膀下垂、眼睛往下看、动作变慢、回复消息变敷衍、不想主动说话。",
+    inner:"但 ta 内在可能经历的更多：比如一件让 ta 失望的事、一段还没消化的失去、或者只是「今天很累、提不起劲」——这些是别人看不到的。表面看起来「不理你」，很多时候并不是针对你。",
+    do:"你可以这样做（也可以什么都不做）：① 不急着追问「你怎么了」，可以先说一句「我在这儿，你想说的时候我都在」；② 给 ta 一点安静的空间，让 ta 不用勉强回应；③ 如果 ta 愿意开口，就只倾听，不急着给建议。"
+  },
+  "anger":{
+    name:"生气或不满", subs:["生气","烦躁","憋屈","想反驳"],
+    outer:"人在生气或不满时，外显的行为常常是：语气变硬、语速变快、脸绷着、手臂交叉、身体转向别处、说完不想再看对方、说话带刺。",
+    inner:"但 ta 内在可能经历的更多：生气往往是「某个需求没被满足」或「边界被冒犯」的结果，底下可能还藏着失望、委屈、或不被理解的感觉。表面看起来「在发火」，内在常常是一种「我很在意，但说不出来」。",
+    do:"你可以这样做（也可以什么都不做）：① 先不急着解释或反驳，等 ta 把话说完；② 可以说「听起来这件事让你很不舒服」，先承认 ta 的感受；③ 如果气氛太冲，可以先说「我们待会儿再谈」，各自冷静一下，不代表关系出问题。"
+  },
+  "anxiety":{
+    name:"焦虑或不安", subs:["不安","紧张","坐立不安","想快点结束"],
+    outer:"人在焦虑或不安时，外显的行为常常是：坐不住、频繁看手机、身体转向别处、说话变快或变短、摩挲手指或摆弄东西、想快点离开当前环境。",
+    inner:"但 ta 内在可能经历的更多：可能有一件还没确定的事在压着、可能在担心某件事的结果、或者只是对当前对话感到不自在。这些担心往往是身体层面的，ta 自己也不一定能说清楚。",
+    do:"你可以这样做（也可以什么都不做）：① 减少语言输入，给 ta 一个明确的、低压力的选择（比如「要出去走走，还是先坐一会儿」）；② 不逼 ta「放轻松」，而是用平静的语气和 ta 说话；③ 如果 ta 想离开，就让 ta 离开，这不等于 ta 讨厌你。"
+  },
+  "tired":{
+    name:"疲惫", subs:["累","没力气","提不起劲","想休息"],
+    outer:"人在疲惫时，外显的行为常常是：反应变慢、说话变短、叹气、揉眼睛、没什么表情、回复消息变慢变短、对什么都提不起兴趣。",
+    inner:"但 ta 内在可能经历的更多：疲惫往往是长期累积的结果，可能已经撑着应对了很久的事。表面看起来「冷淡、敷衍」，内在其实是「能量耗尽了，暂时没有力气回应」。",
+    do:"你可以这样做（也可以什么都不做）：① 不用把 ta 的冷淡解读成「对我有意见」；② 可以说「你最近好像很累，需要我做什么吗」；③ 如果 ta 什么都不想干，就让它空着，陪 ta 安静待一会儿就够了。"
+  },
+  "suppress":{
+    name:"压抑或憋着", subs:["憋着","说不出","忍着","不想谈"],
+    outer:"人在压抑时，外显的行为常常是：说话变短、叹气、语气发闷、手臂交叉、身体转开、说「没事」却不再继续、回避某个话题。",
+    inner:"但 ta 内在可能经历的更多：可能有一个想说又不敢说的事，可能担心说出来会惹麻烦、会显得自己不好。表面看起来「不想理人」，内在其实是「有话但说不出口」。",
+    do:"你可以这样做（也可以什么都不做）：① 不要逼 ta 说出来，给 ta 一个安全的、不评判的环境；② 可以说「如果你愿意，我随时听，你不说也没关系」；③ 也可以换个方式，比如一起做点别的事，等 ta 自己想说的时候再谈。"
+  },
+  "calm":{
+    name:"平静或没事", subs:["放松","安稳","没事","正常"],
+    outer:"人在平静时，外显的行为常常是：语气和平时一样、表情放松、继续正常聊天、身体放松、没有特别的紧绷或回避。",
+    inner:"这种情况 ta 的内在很可能就是字面意思——真的没事，或者只是一时的普通情绪起伏，不指向任何强烈情绪。",
+    do:"你可以这样做：不用过度解读，按平时的节奏相处就好。如果之前有过「以为对方有事」的误会，可以留意一下：不是每次语气短促、回消息慢都代表有情绪。"
+  }
+};
 
 // ============ 状态 ============
 var mode = 'self';
@@ -484,13 +531,13 @@ function renderPairs(body){
 function setPair(i, kind){ answers.pairs[i]=kind; renderPairs(document.getElementById('quizBody')); }
 
 function renderScenes(body){
-  var h = '<div class="card"><h2>理解他人 · 你依据什么线索</h2>';
-  h += '<p class="hint">下面是几个社交场景。请选出<b>你实际会依据什么来判断</b>，而不是选「对方心里在想什么」。没有正确答案，选最接近你习惯的一项。</p>';
+  var h = '<div class="card"><h2>理解他人 · 你观察到了什么</h2>';
+  h += '<p class="hint">回想一个你最近想理解的人。下面每个场景，选出<b>你实际观察到 ta 更接近哪种表现</b>。没有正确答案，观察不到就选「没注意到」。</p>';
   SCENES.forEach(function(s, i){
     h += '<div class="scene"><div class="q"><b>场景 '+(i+1)+'：</b>'+s.q+'</div>';
     s.opts.forEach(function(o, j){
       var on = answers.scenes[i]===j ? 'on':'';
-      h += '<button class="opt '+on+'" onclick="setScene('+i+','+j+')">'+o+'</button>';
+      h += '<button class="opt '+on+'" onclick="setScene('+i+','+j+')">'+o.txt+'</button>';
     });
     h += '</div>';
   });
@@ -628,64 +675,82 @@ function buildSelfResult(){
 
 // 理解他人结果（给填写者自己看的「理解他人方法」）
 function buildUnderstandResult(){
-  var h = '<div class="result-head"><div class="emoji">🧭</div><h1>你理解他人的方式</h1><div class="sub">这是一份给你的参考，帮你练习理解他人的情绪</div></div>';
+  var h = '<div class="result-head"><div class="emoji">🧭</div><h1>你观察到 ta 可能的状态</h1><div class="sub">结合你的观察，帮你推测「对方可能在经历什么」</div></div>';
 
-  // 分析观察习惯（第1层 + 第3层场景）
-  var sceneAnswers = SCENES.map(function(s, i){
-    return {q:s.q, ans: answers.scenes[i]};
+  // 统计第3层场景里选中的情绪方向
+  var counts = {};
+  var observed = []; // 记录观察到的具体表现文字，用于回显
+  SCENES.forEach(function(s, i){
+    var ans = answers.scenes[i];
+    if (ans===undefined) return;
+    var opt = s.opts[ans];
+    if (!opt) return;
+    if (opt.e){
+      counts[opt.e] = (counts[opt.e]||0) + 1;
+      observed.push(opt.txt);
+    }
   });
 
-  // 判断 ta 的习惯倾向：多线索 vs 单一线索 vs 字面内容 vs 不确定
-  var multi = 0, single = 0, literal = 0, uncertain = 0;
-  sceneAnswers.forEach(function(sa){
-    if (sa.ans===undefined) return;
-    var text = SCENES[SCENES.map(function(s){return s.q;}).indexOf(sa.q)].opts[sa.ans];
-    // 根据选项内容分类：这里用选项索引作为分类依据（选项0=组合线索/最完整，1=单一但合理，2=字面/刻板，3=不确定）
-    if (sa.ans===0) multi++;
-    else if (sa.ans===1) single++;
-    else if (sa.ans===2) literal++;
-    else if (sa.ans===3) uncertain++;
-  });
+  // 判断推断结论
+  var sorted = Object.keys(counts).sort(function(a,b){ return counts[b]-counts[a]; });
+  var topKey = sorted[0] || null;
+  var isCalmDominant = (topKey==='calm');
 
-  h += '<div class="card"><h2>你的观察习惯</h2>';
-  h += '<p class="muted">在 '+(sceneAnswers.length)+' 个场景里，你的判断方式大致是这样分布的：</p>';
-  h += '<div class="kv"><span class="k">组合多个线索</span><span class="v">'+multi+' 次</span></div>';
-  h += '<div class="kv"><span class="k">依赖单一线索</span><span class="v">'+single+' 次</span></div>';
-  h += '<div class="kv"><span class="k">主要听字面内容</span><span class="v">'+literal+' 次</span></div>';
-  h += '<div class="kv"><span class="k">选择不确定</span><span class="v">'+uncertain+' 次</span></div>';
-  h += '</div>';
+  // 效价-唤醒辅助（可选展示）
+  var vaNote = '';
+  if (answers.va && !answers.vaUncertain){
+    vaNote = '你还在状态图上把 ta 定位在了「'+labelV(answers.va.v)+' × '+labelA(answers.va.a)+'」区域。';
+  }
 
-  // 观察习惯提示（第1层：可观察的动作）
+  // 结论卡
+  if (topKey && !isCalmDominant){
+    var p = OTHER_PROFILES[topKey];
+    h += '<div class="card" style="border:1px solid var(--brand);"><h2>对方可能在经历</h2>';
+    h += '<p style="font-size:18px;font-weight:700;margin:0 0 4px;">'+p.name+'</p>';
+    h += '<p class="muted" style="margin:0 0 14px;">（'+p.subs.join('、')+'）</p>';
+
+    h += '<p style="margin:0 0 10px;"><b>人处在这种感受时，外显的行为常常是：</b>'+p.outer+'</p>';
+    h += '<p style="margin:0 0 10px;"><b>但 ta 内在可能经历的更多：</b>'+p.inner+'</p>';
+    h += '<div class="tip" style="margin-top:4px;"><b>你可以怎么做（也可以什么都不做）：</b>'+p.do+'</div>';
+    h += '</div>';
+  } else if (topKey==='calm'){
+    // 观察偏向「平静/没事」
+    h += '<div class="card" style="border:1px solid var(--brand);"><h2>对方可能的状态</h2>';
+    h += '<p style="font-size:18px;font-weight:700;margin:0 0 8px;">平静 / 没有特别强烈的情绪</p>';
+    h += '<p style="margin:0 0 10px;">你观察到的大多数线索，都指向 ta 此刻比较平静、状态和平时差不多。</p>';
+    h += '<div class="tip">这种情况不用过度解读，按平时的节奏相处就好。提醒自己：不是每次语气短促、回消息慢，都代表对方有情绪。</div>';
+    h += '</div>';
+  } else {
+    // 没有有效观察
+    h += '<div class="card" style="border:1px solid var(--brand);"><h2>对方可能的状态</h2>';
+    h += '<p style="margin:0 0 8px;">目前还不太好判断</p>';
+    h += '<p style="margin:0;">你在多个场景里选了「没注意到」。这不代表你做错了——可以下次先观察一个具体动作（比如对方有没有叹气、说话是不是变短），再观察第二个，慢慢积累线索。</p>';
+    h += '</div>';
+  }
+
+  // 回显：你观察到的线索
+  if (observed.length>0){
+    h += '<div class="card"><h2>你观察到的线索</h2>';
+    observed.forEach(function(o){ h += '<div class="chip">'+o+'</div>'; });
+    h += '<p class="muted" style="margin-top:8px;">'+vaNote+'</p>';
+    h += '</div>';
+  }
+
+  // 观察习惯补充（第1层：你通常注意哪些动作）
   var bodySignals = collectBodySignals();
-  h += '<div class="card"><h2>你通常注意的动作线索</h2>';
-  if (bodySignals.length===0){
-    h += '<p class="muted">你目前不太注意对方的具体动作。这很正常——下面会有方法帮你练习观察。</p>';
-  } else {
-    h += '<p class="muted">你平时会更注意对方这些动作：</p>';
+  if (bodySignals.length>0){
+    h += '<div class="card"><h2>你平时会注意的动作</h2><p class="muted">你通常会更注意对方这些动作：</p>';
     bodySignals.forEach(function(s){ h += '<div class="chip">'+s+'</div>'; });
+    h += '</div>';
   }
+
+  // 通用提醒：外显 ≠ 内在全貌
+  h += '<div class="card"><h2>一个重要的提醒</h2>';
+  h += '<div class="tip"><b>外显的行为，只是情绪的一小部分。</b>一个人叹气，可能难过，也可能只是累；一个人不说话，可能生闷气，也可能只是在想事情。你看到的，永远只是 ta 内在经历的冰山一角。</div>';
+  h += '<div class="tip"><b>不确定是正常的。</b>如果实在拿不准，可以说：「我不太确定你现在的心情，如果你愿意告诉我，我会认真听。」这比猜错更好。</div>';
   h += '</div>';
 
-  // 核心教学：理解他人的方法
-  h += '<div class="card"><h2>理解他人情绪的三个方法</h2>';
-
-  h += '<div class="tip"><b>① 单一线索不可靠。</b>一个人叹气，可能难过，也可能只是累。不要只看一个信号就下结论。</div>';
-  h += '<div class="tip"><b>② 把几个线索放在一起看。</b>比如：说话的语气 + 手上的动作 + 身体朝向 + 刚才发生了什么。组合起来，判断会准确很多。</div>';
-  h += '<div class="tip"><b>③ 不确定是正常的，可以直接问。</b>如果实在拿不准，可以说：「我不太确定你现在的心情，如果你愿意告诉我，我会认真听。」这比猜错更好。</div>';
-
-  // 针对性的建议
-  h += '<div class="tip" style="background:#fff8ef;border-left-color:var(--warn);">';
-  if (multi>=4){
-    h += '<b>你已经很擅长组合线索了。</b>继续保持。可以再多练习「把对方的话和语气对比」，发现不一致时，往往有弦外之音。';
-  } else if (literal>=2){
-    h += '<b>你可能更习惯听字面意思。</b>可以试试：下次对方说「没事」时，同时看一眼 ta 的语气和表情，看它们和「没事」这三个字是不是一致。不一致，可能就是有情绪没说出来。';
-  } else if (uncertain>=3){
-    h += '<b>你经常感到不确定，这其实是好的起点。</b>不确定说明你没有急着下结论。可以练习：先观察一个具体动作（比如对方有没有抖腿、摩挲手指），再观察第二个，慢慢组合。';
-  } else {
-    h += '<b>你已经在尝试用线索判断了。</b>下一步可以练习：每次先找「至少两个」线索再下结论，而不是一个。';
-  }
-  h += '</div>';
-  h += '</div>';
+  h += '<p class="center muted" style="margin-top:6px;">这是基于你的观察做的推测，不是结论。真实感受只有 ta 自己最清楚，如果 ta 愿意，可以请 ta 自己测一次「了解自己」模式。</p>';
 
   h += '<button class="btn primary" onclick="saveResult()">保存并生成分享链接</button>';
   h += '<button class="btn ghost" onclick="goHome()">回到首页</button>';
