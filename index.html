@@ -418,6 +418,9 @@ var cloud = null;
   }catch(e){ cloud = null; }
 })();
 
+// 是否在 WorkBuddy 域名下（决定云服务是否可用：分享/记录）
+var isWorkBuddyDomain = /workbuddy\.host$/.test(location.hostname);
+
 // ============ 设备标识（匿名，存本机 localStorage） ============
 function getDeviceId(){
   var key = 'emotion_device_id';
@@ -437,10 +440,14 @@ function inferEmotion(){
     // 统计选中的细状态 → 大情绪
     var counts = {};
     PAIRS.forEach(function(p, i){
-      var tag = answers.pairs[i]==='a' ? p.tagA : (answers.pairs[i]==='b' ? p.tagB : null);
-      if (!tag) return;
-      var big = TAG_TO_EMOTION[tag];
-      if (big) counts[big] = (counts[big]||0)+1;
+      var tags = [];
+      if (answers.pairs[i]==='a') tags = [p.tagA];
+      else if (answers.pairs[i]==='b') tags = [p.tagB];
+      else if (answers.pairs[i]==='both') tags = [p.tagA, p.tagB];
+      tags.forEach(function(tag){
+        var big = TAG_TO_EMOTION[tag];
+        if (big) counts[big] = (counts[big]||0)+1;
+      });
     });
     var names = Object.keys(counts).sort(function(a,b){ return counts[b]-counts[a]; });
     if (names.length===0) return { name:null, key:null };
@@ -464,7 +471,7 @@ function inferEmotion(){
 
 // ============ 自动保存记录 ============
 function autoSaveRecord(){
-  if (!cloud){ return; }
+  if (!cloud || !isWorkBuddyDomain){ return; }
   var inf = inferEmotion();
   var payload = {
     device_id: getDeviceId(),
@@ -595,28 +602,47 @@ function renderLayer(){
 }
 function setTop(t,step){ document.getElementById('topTitle').textContent = t; document.getElementById('stepLabel').textContent = step; }
 
-// 第1层：自测=身体信号；理解他人=可观察的身体行为/动作习惯
+// 第1层：自测=身体信号；理解他人=可观察的身体行为/动作习惯（多选）
 function renderBody(body){
   var isSelf = mode==='self';
   var list = isSelf ? BODY_ANCHORS : OBSERVABLE_BEHAVIORS;
   var intro = isSelf
-    ? '下面每个部位有三个选项。先读选项里那句具体的描述，再选最接近你此刻状态的一项。没有正确答案，不确定可以跳过。'
-    : '回想一个你最近想理解对方情绪的场景。下面是一些<b>你能看到的身体动作</b>，选出「你通常会注意哪些」。这是了解你的观察习惯，没有对错。';
+    ? '下面每个部位有几句<b>具体的描述</b>，选<b>所有</b>符合你此刻状态的（可以多选）。拿不准就选「不确定」，或者直接跳过，都没关系。'
+    : '回想一个你最近想理解对方情绪的场景。下面是一些<b>你能看到的身体动作</b>，选出你通常会注意的（可以多选）。没注意到就选「没注意」。';
 
   var h = '<div class="card"><h2>'+(isSelf?'身体信号检查':'你观察对方哪些动作')+'</h2><p class="hint">'+intro+'</p>';
   list.forEach(function(a, i){
     h += '<div class="anchor"><div class="name">'+a.name+'</div><div class="opts">';
     a.opts.forEach(function(o, j){
-      var on = answers.body[i]===j ? 'on':'';
-      h += '<button class="opt '+on+'" onclick="setBody('+i+','+j+')"><span class="lv">'+o.lv+'：</span>'+o.txt+'</button>';
+      var sel = answers.body[i] || [];
+      var on = sel.indexOf(j)>=0 ? 'on':'';
+      h += '<button class="opt '+on+'" onclick="toggleBody('+i+','+j+')"><span class="lv">'+o.lv+'：</span>'+o.txt+'</button>';
     });
+    // 追加「不确定 / 没注意」出口（值 -1）
+    var sel2 = answers.body[i] || [];
+    var onU = sel2.indexOf(-1)>=0 ? 'on':'';
+    var uTxt = isSelf ? '不确定 / 说不清' : '没注意到';
+    h += '<button class="opt '+onU+'" onclick="toggleBody('+i+',-1)"><span class="lv">·</span>'+uTxt+'</button>';
     h += '</div></div>';
   });
   h += '</div>';
   h += '<button class="btn ghost" onclick="nextLayer()">继续（可跳过任何一题）</button>';
   body.innerHTML = h;
 }
-function setBody(i,j){ answers.body[i]=j; renderBody(document.getElementById('quizBody')); }
+function toggleBody(i,j){
+  var sel = answers.body[i] || [];
+  if (j===-1){
+    // 选「不确定/没注意」时，清空其他选择（互斥）
+    answers.body[i] = (sel.indexOf(-1)>=0) ? [] : [-1];
+  } else {
+    // 多选具体描述：点「不确定」后再点描述，则去掉不确定
+    sel = sel.filter(function(x){ return x!==-1; });
+    var idx = sel.indexOf(j);
+    if (idx>=0){ sel.splice(idx,1); } else { sel.push(j); }
+    answers.body[i] = sel;
+  }
+  renderBody(document.getElementById('quizBody'));
+}
 
 // 第2层：效价-唤醒定位
 function renderVA(body){
@@ -671,11 +697,12 @@ function setUncertain(){ answers.vaUncertain = true; answers.va = null; toast('�
 
 // 第3层：自测=细粒度对比对；理解他人=弦外之音
 function renderPairs(body){
-  var h = '<div class="card"><h2>细粒度状态</h2><p class="hint">每组两句话，选更接近此刻状态的一句。都可以选「两个都不太像」。</p>';
+  var h = '<div class="card"><h2>细粒度状态</h2><p class="hint">每组两句话，选更接近此刻状态的一句。也可以选「两个都有点像」或「都不太像」。</p>';
   PAIRS.forEach(function(p, i){
     h += '<div class="pair"><div class="q">第 '+(i+1)+' 组 · 哪句更接近？</div>';
     h += '<button class="opt" onclick="setPair('+i+',\'a\')">'+p.a+'<span class="tag">（'+p.tagA+'）</span></button>';
     h += '<button class="opt" onclick="setPair('+i+',\'b\')">'+p.b+'<span class="tag">（'+p.tagB+'）</span></button>';
+    h += '<button class="opt" onclick="setPair('+i+',\'both\')">两个都有点像</button>';
     h += '<button class="opt" onclick="setPair('+i+',\'none\')">两个都不太像</button>';
     h += '<p class="muted" style="margin:6px 0 0;">共同点：'+p.common+'。区别：'+p.diff+'。</p>';
     h += '</div>';
@@ -686,7 +713,7 @@ function renderPairs(body){
   PAIRS.forEach(function(p, i){
     if (answers.pairs[i] !== undefined){
       var btns = body.querySelectorAll('.pair')[i].querySelectorAll('.opt');
-      var idx = answers.pairs[i]==='a'?0 : answers.pairs[i]==='b'?1 : 2;
+      var idx = answers.pairs[i]==='a'?0 : answers.pairs[i]==='b'?1 : answers.pairs[i]==='both'?2 : 3;
       if (btns[idx]) btns[idx].classList.add('on');
     }
   });
@@ -730,8 +757,13 @@ function collectBodySignals(){
   var signals = [];
   var list = mode==='self' ? BODY_ANCHORS : OBSERVABLE_BEHAVIORS;
   list.forEach(function(a, i){
-    if (answers.body[i]===2) signals.push(a.name+'——'+(mode==='self'?'明显':'经常注意'));
-    else if (answers.body[i]===1) signals.push(a.name+'——'+(mode==='self'?'有一点':'偶尔注意'));
+    var sel = answers.body[i] || [];
+    if (sel.length===0) return;
+    if (sel.indexOf(-1)>=0){ return; } // 选了不确定，不计入信号
+    sel.forEach(function(j){
+      var o = a.opts[j];
+      if (o) signals.push(a.name+'：'+o.txt);
+    });
   });
   return signals;
 }
@@ -807,6 +839,7 @@ function buildSelfResult(){
   PAIRS.forEach(function(p, i){
     if (answers.pairs[i]==='a') picked.push({label:p.tagA, desc:p.a});
     else if (answers.pairs[i]==='b') picked.push({label:p.tagB, desc:p.b});
+    else if (answers.pairs[i]==='both'){ picked.push({label:p.tagA, desc:p.a}); picked.push({label:p.tagB, desc:p.b}); }
     else if (answers.pairs[i]==='none') undiff++;
   });
   h += '<div class="card"><h2>你选中的状态</h2>';
@@ -833,7 +866,7 @@ function buildSelfResult(){
   }
   h += '</div>';
 
-  h += '<button class="btn primary" onclick="saveResult()">保存并生成分享链接</button>';
+  h += shareBtnHtml();
   h += '<button class="btn ghost" onclick="goHome()">回到首页</button>';
   return h;
 }
@@ -917,12 +950,16 @@ function buildUnderstandResult(){
 
   h += '<p class="center muted" style="margin-top:6px;">这是基于你的观察做的推测，不是结论。真实感受只有 ta 自己最清楚，如果 ta 愿意，可以请 ta 自己测一次「了解自己」模式。</p>';
 
-  h += '<button class="btn primary" onclick="saveResult()">保存并生成分享链接</button>';
+  h += shareBtnHtml();
   h += '<button class="btn ghost" onclick="goHome()">回到首页</button>';
   return h;
 }
 
 // ============ 保存 & 分享 ============
+function shareBtnHtml(){
+  if (!isWorkBuddyDomain) return ''; // 非 WorkBuddy 域名下不显示分享按钮
+  return '<button class="btn primary" onclick="saveResult()">保存并生成分享链接</button>';
+}
 function genShareCode(){
   return 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 }
@@ -982,6 +1019,12 @@ document.getElementById('btnBack').addEventListener('click', function(){
   if (currentLayer>0){ currentLayer--; renderLayer(); }
   else { goHome(); }
 });
+
+// 非 WorkBuddy 域名（如 GitHub Pages）下，隐藏「我的记录」入口
+if (!isWorkBuddyDomain){
+  var recBtn = document.querySelector('button[onclick="openRecords()"]');
+  if (recBtn) recBtn.style.display = 'none';
+}
 
 loadShared();
 </script>
