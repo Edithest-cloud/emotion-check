@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#5b7cfa">
+<title>情绪识别问卷 · 身体先行</title>
+<script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
+<style>
+  :root{
+    --bg:#f5f6fa; --card:#ffffff; --ink:#1c1e26; --ink2:#5b6070; --ink3:#9aa0b0;
+    --line:#e8eaf0; --brand:#5b7cfa; --brand-soft:#eef1ff; --ok:#22a06b; --warn:#e07b39;
+    --r:16px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;
+    background:var(--bg); color:var(--ink); line-height:1.6;
+    font-size:16px; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:640px; margin:0 auto; padding:20px 16px 60px;}
+
+  /* 顶栏 */
+  .topbar{display:flex; align-items:center; gap:10px; padding:14px 16px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:10;}
+  .back{width:36px;height:36px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:18px;color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer;}
+  .topbar .title{font-size:16px;font-weight:600;flex:1;}
+  .step{padding:4px 10px;background:var(--brand-soft);color:var(--brand);border-radius:20px;font-size:12px;font-weight:600;}
+
+  h1{font-size:22px;margin:0 0 8px;}
+  .lead{color:var(--ink2);font-size:14px;margin:0 0 20px;}
+
+  .card{background:var(--card);border-radius:var(--r);padding:20px;margin-bottom:14px;border:1px solid var(--line);}
+  .card h2{font-size:16px;margin:0 0 12px;}
+  .card .hint{font-size:13px;color:var(--ink3);margin:0 0 14px;}
+
+  /* 进度条 */
+  .progress{height:6px;background:var(--line);border-radius:6px;overflow:hidden;margin-bottom:18px;}
+  .progress i{display:block;height:100%;background:var(--brand);transition:width .3s;border-radius:6px;}
+
+  /* 按钮 */
+  .btn{display:block;width:100%;padding:14px;border:none;border-radius:14px;font-size:16px;font-weight:600;cursor:pointer;text-align:center;}
+  .btn.primary{background:var(--brand);color:#fff;}
+  .btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line);}
+  .btn.warn-ghost{background:#fff7f0;color:var(--warn);border:1px solid #f5d9c2;}
+  .btn:active{opacity:.85;}
+  .btn+.btn{margin-top:10px;}
+  .btn:disabled{opacity:.45;}
+
+  /* 模式选择卡 */
+  .mode-card{border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:12px;cursor:pointer;background:var(--card);}
+  .mode-card.on{border-color:var(--brand);background:var(--brand-soft);}
+  .mode-card h3{font-size:16px;margin:0 0 6px;}
+  .mode-card p{font-size:13px;color:var(--ink2);margin:0;}
+
+  /* 身体信号 */
+  .anchor{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);}
+  .anchor:last-child{border-bottom:none;}
+  .anchor .name{font-size:15px;font-weight:600;width:64px;flex-shrink:0;}
+  .anchor .seg{flex:1;display:flex;gap:6px;}
+  .anchor .seg button{flex:1;padding:8px 4px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:13px;color:var(--ink2);cursor:pointer;}
+  .anchor .seg button.on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand);font-weight:600;}
+
+  /* 效价唤醒图 */
+  .va-map{position:relative;width:100%;aspect-ratio:1;max-width:360px;margin:0 auto;background:linear-gradient(135deg,#eef1ff 0%, #fdf6ee 50%, #e9f7ef 100%);border:1px solid var(--line);border-radius:12px;touch-action:none;}
+  .va-map .axis-x{position:absolute;left:8%;right:8%;top:50%;height:1px;background:var(--line);}
+  .va-map .axis-y{position:absolute;top:8%;bottom:8%;left:50%;width:1px;background:var(--line);}
+  .va-map .lab{position:absolute;font-size:11px;color:var(--ink3);}
+  .va-map .lab.top{top:2px;left:50%;transform:translateX(-50%);}
+  .va-map .lab.bottom{bottom:2px;left:50%;transform:translateX(-50%);}
+  .va-map .lab.left{left:6px;top:50%;transform:translateY(-50%);}
+  .va-map .lab.right{right:6px;top:50%;transform:translateY(-50%);}
+  .va-dot{position:absolute;width:26px;height:26px;background:var(--brand);border:3px solid #fff;border-radius:50%;box-shadow:0 2px 8px rgba(91,124,250,.4);transform:translate(-50%,-50%);pointer-events:none;transition:left .05s,top .05s;}
+  .va-pos{text-align:center;font-size:13px;color:var(--ink2);margin-top:10px;}
+
+  /* 对比对 */
+  .pair{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;}
+  .pair .q{font-size:15px;font-weight:600;margin-bottom:10px;}
+  .pair .opt{display:block;width:100%;text-align:left;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:14px;color:var(--ink);cursor:pointer;margin-bottom:8px;}
+  .pair .opt.on{border-color:var(--brand);background:var(--brand-soft);}
+  .pair .opt .tag{color:var(--ink3);font-size:12px;margin-left:6px;}
+  .pair .opt .note{display:block;color:var(--ink3);font-size:12px;margin-top:2px;}
+
+  /* 弦外之音 */
+  .scene{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;}
+  .scene .q{font-size:15px;margin-bottom:4px;}
+  .scene .q b{color:var(--brand);}
+
+  /* 结果 */
+  .result-head{text-align:center;padding:24px 16px;}
+  .result-head .emoji{font-size:40px;}
+  .result-head h1{font-size:20px;margin:10px 0 4px;}
+  .result-head .sub{color:var(--ink2);font-size:13px;}
+  .chip{display:inline-block;padding:4px 12px;border-radius:20px;font-size:13px;background:var(--brand-soft);color:var(--brand);font-weight:600;margin:2px;}
+
+  .kv{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px;}
+  .kv:last-child{border-bottom:none;}
+  .kv .k{color:var(--ink3);}
+  .kv .v{font-weight:600;text-align:right;}
+
+  /* 分享卡片 */
+  .share-card{background:var(--card);border-radius:var(--r);border:1px solid var(--line);padding:20px;margin-bottom:14px;position:relative;overflow:hidden;}
+  .share-card .obs-label{font-size:11px;color:var(--ink3);letter-spacing:1px;text-transform:uppercase;margin-bottom:4px;}
+  .share-card ul{margin:0;padding-left:18px;}
+  .share-card li{font-size:14px;margin-bottom:6px;}
+  .share-card .declare{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);font-size:12px;color:var(--ink3);}
+  .va-mini{position:relative;width:120px;height:120px;margin:0 auto 14px;background:linear-gradient(135deg,#eef1ff,#fdf6ee,#e9f7ef);border:1px solid var(--line);border-radius:10px;}
+  .va-mini .dot{position:absolute;width:14px;height:14px;background:var(--brand);border:2px solid #fff;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 1px 4px rgba(0,0,0,.2);}
+
+  .toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#1c1e26;color:#fff;padding:10px 18px;border-radius:24px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .3s;z-index:99;white-space:nowrap;}
+  .toast.show{opacity:1;}
+
+  .hidden{display:none !important;}
+  .center{text-align:center;}
+  .muted{color:var(--ink3);font-size:13px;}
+</style>
+</head>
+<body>
+
+<div class="topbar hidden" id="topbar">
+  <button class="back" id="btnBack">‹</button>
+  <div class="title" id="topTitle">问卷</div>
+  <div class="step" id="stepLabel"></div>
+</div>
+
+<div class="wrap">
+  <!-- 首页 -->
+  <section id="screen-home">
+    <h1>情绪识别问卷</h1>
+    <p class="lead">从身体信号出发，不要求你先会情绪词汇。每次 1–2 分钟，测的是「此刻」。</p>
+
+    <div class="card">
+      <h2>选择使用模式</h2>
+      <div class="mode-card on" id="modeSelf" onclick="pickMode('self')">
+        <h3>自测模式</h3>
+        <p>我想了解自己此刻的感受状态。完成后生成一张「当下状态快照」。</p>
+      </div>
+      <div class="mode-card" id="modeOther" onclick="pickMode('other')">
+        <h3>代测 / 他评模式</h3>
+        <p>我来填写，帮朋友了解 ta 的情绪模式与支持需求。生成一张可分享的卡片。</p>
+      </div>
+    </div>
+
+    <button class="btn primary" onclick="start()">开始</button>
+    <p class="center muted" style="margin-top:14px;">所有题目可跳过，不设强制完成。结果只用于自我了解。</p>
+  </section>
+
+  <!-- 问卷主体 -->
+  <section id="screen-quiz" class="hidden">
+    <div class="progress"><i id="pbar"></i></div>
+    <div id="quizBody"></div>
+  </section>
+
+  <!-- 结果 -->
+  <section id="screen-result" class="hidden">
+    <div id="resultBody"></div>
+  </section>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ================= 问卷数据 =================
+// 所有选项均为固定顺序（不随机化）；每题可跳过。
+var BODY_ANCHORS = [
+  {name:"下颌", opts:["没有：下颌放松，牙齿没咬合","有一点：上下牙有轻微接触","明显：牙关咬紧，脸颊发酸"]},
+  {name:"肩膀", opts:["没有：肩膀自然下垂","有一点：肩膀微微耸起","明显：肩膀明显抬高、发硬"]},
+  {name:"胸口", opts:["没有：呼吸通畅，胸口没感觉","有一点：胸口有点紧","明显：胸口明显发紧或发闷"]},
+  {name:"胃", opts:["没有：胃没有特别感觉","有一点：胃里有点沉或空","明显：胃里明显下沉、翻搅或绞痛"]},
+  {name:"喉咙", opts:["没有：吞咽轻松","有一点：喉咙有点堵","明显：喉咙发紧，像有东西卡着"]},
+  {name:"手", opts:["没有：手自然放松","有一点：手指有点凉、湿或发麻","明显：手明显冰凉、出汗或发麻"]},
+  {name:"呼吸", opts:["没有：呼吸平稳","有一点：呼吸略快或略浅","明显：呼吸明显变快或变浅"]},
+  {name:"整体能量", opts:["没有：能量平稳，和平时差不多","有一点：比平时更慢、更沉","明显：几乎不想动，或明显坐不住"]}
+];
+
+// 8 组细粒度对比对（状态A / 状态B / 共同点 / 区别）
+var PAIRS = [
+  {a:"身体收紧，像在等什么坏事发生", b:"坐不住，但说不清在怕什么", tagA:"紧绷", tagB:"不安", common:"身体收紧/躁动", diff:"更偏向「在等坏事」还是「说不清怕什么」"},
+  {a:"胸口发沉，什么都不想开始", b:"身体很重，像背着东西", tagA:"低落", tagB:"疲惫", common:"重、不想动", diff:"是「心里空/灰」还是「身体没电」"},
+  {a:"呼吸浅，想快点离开这里", b:"喉咙发紧，想说什么但出不来", tagA:"焦虑", tagB:"压抑", common:"呼吸道/喉咙收紧", diff:"是想「逃」还是「说却说不出来」"},
+  {a:"胃里翻，像做错事被发现前", b:"胃里沉，像有件事没完成压着", tagA:"羞耻", tagB:"愧疚", common:"胃部不适", diff:"是「怕被看见」还是「欠了什么没做」"},
+  {a:"脸发热，想争个结果", b:"手冰凉，想缩起来不碰人", tagA:"愤怒", tagB:"恐惧", common:"强烈身体反应", diff:"是「向外冲」还是「向内缩」"},
+  {a:"眼睛酸，想一个人待着", b:"胸口空，什么都不在意", tagA:"难过", tagB:"麻木", common:"没力气/想静", diff:"是「有想哭的酸」还是「一点感觉都没有」"},
+  {a:"心跳快，想立刻做点什么", b:"坐不住，脑子转很快停不下来", tagA:"兴奋", tagB:"烦躁", common:"高能量/快", diff:"是「想做点好事」还是「停不下来、难受」"},
+  {a:"身体软，想慢慢靠一会儿", b:"身体空，像没电了", tagA:"平静", tagB:"空虚", common:"低能量/静", diff:"是「舒服的静」还是「空洞的静」"}
+];
+
+// 弦外之音微情境（他评）
+var SCENES = [
+  {q:"对方说「没事」，语气短促", opts:[
+    "嘴角往下压，之后没再说话",
+    "语气和平时差不多，之后继续聊别的",
+    "说完「没事」后立刻换了话题，但身体转向别处",
+    "没注意到任何明显变化（跳过）"]},
+  {q:"对方回消息比平时慢很多", opts:[
+    "平时秒回，今天几小时才回，且回复只有一两个字",
+    "对方最近几天都慢，不只是今天",
+    "回复变慢，但内容长度和以前一样",
+    "没观察到可对比的「平时」（跳过）"]},
+  {q:"对话中对方看向别处并交叉手臂", opts:[
+    "眼睛看窗外，手臂交叉，说话变短",
+    "只是看了一眼别处，很快看回来，手臂没交叉",
+    "手臂交叉但身体朝向你，仍在接话",
+    "没注意（跳过）"]},
+  {q:"对方说「我没事」但叹气", opts:[
+    "叹气后沉默，肩膀下垂",
+    "叹气后主动聊起别的事",
+    "只是普通的深呼吸，之后正常说话",
+    "没注意到叹气（跳过）"]},
+  {q:"对方突然变安静，不再接话", opts:[
+    "眼睛看向地面或手机，身体僵住",
+    "安静了但表情放松，像在想事情",
+    "安静前刚发生了一件具体的事",
+    "没观察（跳过）"]},
+  {q:"对方说「随便吧」但语气变硬", opts:[
+    "语气变硬，语速变快，说完不再看这边",
+    "语气和平时一样轻松，是真无所谓",
+    "语气变硬但很快又恢复，继续商量",
+    "没注意语气变化（跳过）"]}
+];
+
+// ================= 状态 =================
+var mode = 'self';
+var answers = { body:{}, va:null, vaUncertain:false, pairs:{}, scenes:{} };
+var currentLayer = 0; // 0=body, 1=va, 2=pairs, 3=scenes
+var cloud = null;
+
+// ================= 云服务初始化 =================
+(function initCloud(){
+  try{
+    if (window.WorkBuddyCloud){
+      cloud = WorkBuddyCloud.createWorkBuddyCloud({
+        endpoint: "https://emotion-check-43598.app.workbuddy.host",
+        oauthRelayBaseUrl: "https://www.workbuddy.cn/v2/as/genie-baas/oauth",
+        publishableKey: "wbpk_39MfCbZUs5v32BJD4PM1a1_1InLwG0x5rTFZ2fmufgFqGQLhoxY9es"
+      });
+    }
+  }catch(e){ cloud = null; }
+})();
+
+// ================= 导航 =================
+function show(id){
+  ['screen-home','screen-quiz','screen-result'].forEach(function(s){
+    document.getElementById('screen-'+s.replace('screen-','')).classList.toggle('hidden', s!==id);
+  });
+  document.getElementById('topbar').classList.toggle('hidden', id==='screen-home');
+}
+function pickMode(m){
+  mode = m;
+  document.getElementById('modeSelf').classList.toggle('on', m==='self');
+  document.getElementById('modeOther').classList.toggle('on', m==='other');
+}
+function start(){
+  answers = { body:{}, va:null, vaUncertain:false, pairs:{}, scenes:{} };
+  currentLayer = 0;
+  show('screen-quiz');
+  renderLayer();
+}
+function goHome(){
+  show('screen-home');
+  document.getElementById('topbar').classList.add('hidden');
+}
+
+// ================= 渲染 =================
+function renderLayer(){
+  var body = document.getElementById('quizBody');
+  var total = mode==='other' ? 4 : 3;
+  var pct = Math.round((currentLayer)/(total+1)*100);
+  document.getElementById('pbar').style.width = pct + '%';
+
+  if (currentLayer===0){ renderBody(body); setTop('身体信号检查','第 1 层 / '+(mode==='other'?'4':'3')); }
+  else if (currentLayer===1){ renderVA(body); setTop('整体状态定位','第 2 层 / '+(mode==='other'?'4':'3')); }
+  else if (currentLayer===2){ renderPairs(body); setTop('细粒度状态','第 3 层 / '+(mode==='other'?'4':'3')); }
+  else if (currentLayer===3){ renderScenes(body); setTop('弦外之音','第 4 层 / 4'); }
+  else { finish(); }
+}
+function setTop(t,step){ document.getElementById('topTitle').textContent = t; document.getElementById('stepLabel').textContent = step; }
+
+function renderBody(body){
+  var h = '<div class="card"><h2>身体信号检查</h2><p class="hint">注意下面每个部位，选最接近此刻状态的一项。没有正确答案。</p>';
+  BODY_ANCHORS.forEach(function(a, i){
+    h += '<div class="anchor"><div class="name">'+a.name+'</div><div class="seg">';
+    a.opts.forEach(function(o, j){
+      var on = answers.body[i]===j ? 'on':'';
+      h += '<button class="'+on+'" onclick="setBody('+i+','+j+')">'+(j===0?'没有':j===1?'有一点':'明显')+'</button>';
+    });
+    h += '</div></div>';
+  });
+  h += '</div>';
+  h += '<button class="btn ghost" onclick="nextLayer()">继续（可跳过任何一题）</button>';
+  body.innerHTML = h;
+}
+function setBody(i,j){ answers.body[i]=j; renderBody(document.getElementById('quizBody')); }
+
+function renderVA(body){
+  var h = '<div class="card"><h2>整体状态定位</h2>';
+  h += '<p class="hint">把点拖到你感觉最接近「此刻整体状态」的位置。没有正确答案。</p>';
+  h += '<div class="va-map" id="vaMap">';
+  h += '<div class="lab top">高能量 / 快</div><div class="lab bottom">低能量 / 慢</div>';
+  h += '<div class="lab left">不舒服</div><div class="lab right">舒服</div>';
+  h += '<div class="axis-x"></div><div class="axis-y"></div>';
+  h += '<div class="va-dot" id="vaDot"></div>';
+  h += '</div>';
+  h += '<div class="va-pos" id="vaPos">还没有定位（可点「不确定」）</div>';
+  h += '</div>';
+  h += '<button class="btn warn-ghost" onclick="setUncertain()">不确定 / 说不清（不扣分）</button>';
+  h += '<button class="btn primary" onclick="nextLayer()">继续</button>';
+  body.innerHTML = h;
+  setupVAMap();
+}
+function setupVAMap(){
+  var map = document.getElementById('vaMap');
+  var dot = document.getElementById('vaDot');
+  var pos = document.getElementById('vaPos');
+  if(!map) return;
+  function place(e){
+    var r = map.getBoundingClientRect();
+    var x = (e.touches?e.touches[0].clientX:e.clientX) - r.left;
+    var y = (e.touches?e.touches[0].clientY:e.clientY) - r.top;
+    x = Math.max(0, Math.min(r.width, x));
+    y = Math.max(0, Math.min(r.height, y));
+    dot.style.left = x+'px'; dot.style.top = y+'px';
+    var v = Math.round((x/r.width)*6 - 3);
+    var a = Math.round(3 - (y/r.height)*6);
+    answers.va = {v:v, a:a};
+    answers.vaUncertain = false;
+    pos.textContent = '效价：'+labelV(v)+'　唤醒：'+labelA(a);
+  }
+  map.addEventListener('click', place);
+  map.addEventListener('touchmove', function(e){ e.preventDefault(); place(e); }, {passive:false});
+  map.addEventListener('touchstart', place, {passive:true});
+  if (answers.va){
+    var r = map.getBoundingClientRect();
+    var x = ((answers.va.v+3)/6)*r.width;
+    var y = ((3-answers.va.a)/6)*r.height;
+    dot.style.left = x+'px'; dot.style.top = y+'px';
+    pos.textContent = '效价：'+labelV(answers.va.v)+'　唤醒：'+labelA(answers.va.a);
+  }
+}
+function labelV(v){ return v<0 ? '不舒服('+v+')' : v>0 ? '舒服(+'+v+')' : '中性(0)'; }
+function labelA(a){ return a<0 ? '低能量('+a+')' : a>0 ? '高能量(+'+a+')' : '平稳(0)'; }
+function setUncertain(){ answers.vaUncertain = true; answers.va = null; toast('已记录「不确定」'); }
+
+function renderPairs(body){
+  var h = '<div class="card"><h2>细粒度状态</h2><p class="hint">每组两句话，选更接近此刻状态的一句。都可以选「都不太像」。</p>';
+  PAIRS.forEach(function(p, i){
+    h += '<div class="pair"><div class="q">第 '+(i+1)+' 组 · 哪句更接近？</div>';
+    h += optBtn('a', i, p.a, p.tagA);
+    h += optBtn('b', i, p.b, p.tagB);
+    h += '<button class="opt" onclick="setPair('+i+',\'none\')">两个都不太像</button>';
+    h += '<p class="muted" style="margin:6px 0 0;">共同点：'+p.common+'。区别在于：'+p.diff+'。</p>';
+    h += '</div>';
+  });
+  h += '</div>';
+  h += '<button class="btn primary" onclick="nextLayer()">继续</button>';
+  body.innerHTML = h;
+  // 回填已选
+  PAIRS.forEach(function(p, i){
+    if (answers.pairs[i] !== undefined){
+      var btns = body.querySelectorAll('.pair')[i].querySelectorAll('.opt');
+      var idx = answers.pairs[i]==='a'?0 : answers.pairs[i]==='b'?1 : 2;
+      if (btns[idx]) btns[idx].classList.add('on');
+    }
+  });
+}
+function optBtn(kind, i, text, tag){
+  return '<button class="opt" onclick="setPair('+i+',\''+kind+'\')">'+text+'<span class="tag">（'+tag+'）</span></button>';
+}
+function setPair(i, kind){ answers.pairs[i]=kind; renderPairs(document.getElementById('quizBody')); }
+
+function renderScenes(body){
+  var h = '<div class="card"><h2>弦外之音 · 观察线索</h2>';
+  h += '<p class="hint">下面是「你观察到的场景」。选出最接近你<b>实际观察到</b>的那句，不是选「对方心里怎么想」。</p>';
+  SCENES.forEach(function(s, i){
+    h += '<div class="scene"><div class="q"><b>场景 '+(i+1)+'：</b>'+s.q+'</div>';
+    s.opts.forEach(function(o, j){
+      var on = answers.scenes[i]===j ? 'on':'';
+      h += '<button class="opt '+on+'" onclick="setScene('+i+','+j+')">'+o+'</button>';
+    });
+    h += '</div>';
+  });
+  h += '</div>';
+  h += '<button class="btn primary" onclick="nextLayer()">生成结果</button>';
+  body.innerHTML = h;
+}
+function setScene(i,j){ answers.scenes[i]=j; renderScenes(document.getElementById('quizBody')); }
+
+function nextLayer(){
+  currentLayer++;
+  if (mode==='self' && currentLayer===3){ finish(); return; }
+  renderLayer();
+}
+
+// ================= 结果 =================
+function finish(){
+  show('screen-result');
+  document.getElementById('topbar').classList.add('hidden');
+  var body = document.getElementById('resultBody');
+  if (mode==='self'){ body.innerHTML = buildSelfResult(); }
+  else { body.innerHTML = buildOtherResult(); }
+  if (mode==='other'){ bindShare(); }
+}
+
+function collectClues(){
+  // 从身体层提取「明显/有一点」的部位
+  var clues = [];
+  BODY_ANCHORS.forEach(function(a, i){
+    if (answers.body[i]===2) clues.push(a.name+'明显（'+a.opts[2].split('：')[1]+'）');
+    else if (answers.body[i]===1) clues.push(a.name+'有一点');
+  });
+  if (clues.length===0) clues.push('未观察到明显的身体变化');
+  return clues;
+}
+
+function buildSelfResult(){
+  var h = '<div class="result-head"><div class="emoji">🌿</div><h1>当下状态快照</h1><div class="sub">基于你此刻的身体与状态选择</div></div>';
+
+  // 效价-唤醒
+  var vaHtml = '';
+  if (answers.vaUncertain || !answers.va){
+    vaHtml = '<div class="card"><h2>状态位置</h2><p>你选择了「不确定」。这不是失败，只说明此刻身体信号还不够清晰。</p></div>';
+  } else {
+    vaHtml = '<div class="card"><h2>状态位置</h2><div class="va-mini" style="position:relative;width:120px;height:120px;margin:0 auto;">'+
+      '<div class="dot" style="left:'+((answers.va.v+3)/6*120)+'px;top:'+((3-answers.va.a)/6*120)+'px;"></div></div>'+
+      '<p class="center muted" style="margin:8px 0 0;">'+labelV(answers.va.v)+' × '+labelA(answers.va.a)+'</p></div>';
+  }
+  h += vaHtml;
+
+  // 身体信号
+  var clues = collectClues();
+  h += '<div class="card"><h2>身体信号</h2>';
+  clues.forEach(function(c){ h += '<div class="kv"><span class="k">'+c.split('（')[0]+'</span><span class="v">'+ (c.indexOf('明显')>=0?'明显':'有一点') +'</span></div>'; });
+  h += '</div>';
+
+  // 选中的状态
+  var picked = [];
+  var undiff = 0;
+  PAIRS.forEach(function(p, i){
+    if (answers.pairs[i]==='a') picked.push({label:p.tagA, desc:p.a, i:i});
+    else if (answers.pairs[i]==='b') picked.push({label:p.tagB, desc:p.b, i:i});
+    else if (answers.pairs[i]==='none') undiff++;
+  });
+  h += '<div class="card"><h2>你选中的状态</h2>';
+  if (picked.length===0){
+    h += '<p class="muted">你在多数对比对里选了「都不太像」，或没有作答。</p>';
+  } else {
+    picked.forEach(function(pk){
+      h += '<div class="chip">'+pk.label+'</div><p class="muted" style="margin:4px 0 12px;">'+pk.desc+'</p>';
+    });
+  }
+  h += '</div>';
+
+  // 分化提示
+  var diffCount = Object.keys(answers.pairs).filter(function(k){ return answers.pairs[k]==='a'||answers.pairs[k]==='b'; }).length;
+  h += '<div class="card"><h2>分化提示</h2>';
+  if ((undiff>=3 || (answers.va && (Math.abs(answers.va.v)+Math.abs(answers.va.a))<2)) && diffCount<4){
+    h += '<p>你在多个对比对里选了「都不太像」，或位置靠近图中央。这不是失败，只说明此刻身体信号还不够清晰。你可以：<br>① 回到身体层，再看一眼哪个部位最明显；<br>② 等身体信号更明显时（心跳变快、胃发紧时）再测一次；<br>③ 记住这个位置，过几小时再测，看看有没有移动。</p>';
+  } else if (diffCount>=4){
+    h += '<p>你已经完成了多处精细区分（比如在相近状态之间做出了选择）。这说明你在做很好的区分，即使一时说不出情绪的名字也没关系。</p>';
+  } else {
+    h += '<p>你区分了几组相近状态。如果愿意，可以换个时间再测一次，用多次快照看状态怎么移动。</p>';
+  }
+  h += '</div>';
+
+  h += '<button class="btn ghost" onclick="goHome()">回到首页</button>';
+  h += '<button class="btn primary" onclick="saveResult()">保存并生成分享链接</button>';
+  return h;
+}
+
+function buildOtherResult(){
+  var h = '<div class="result-head"><div class="emoji">🫶</div><h1>观察分享卡</h1><div class="sub">这是你观察到的，不是 ta 的自我报告</div></div>';
+
+  // 观察到的线索
+  var clues = collectClues();
+  // 从场景里提取选中的具体行为（排除跳过）
+  var sceneClues = [];
+  SCENES.forEach(function(s, i){
+    if (answers.scenes[i]!==undefined && answers.scenes[i]<3){
+      sceneClues.push(s.q + ' → ' + s.opts[answers.scenes[i]]);
+    }
+  });
+  var obs = clues.slice(0,3).concat(sceneClues.slice(0,2)).slice(0,3);
+  if (obs.length===0) obs = ['未观察到明显的身体或行为变化'];
+
+  // 猜测的状态（从已选对比对推断，标注猜测）
+  var guesses = [];
+  PAIRS.forEach(function(p, i){
+    if (answers.pairs[i]==='a') guesses.push('像「'+p.tagA+'」');
+    else if (answers.pairs[i]==='b') guesses.push('像「'+p.tagB+'」');
+  });
+  if (guesses.length===0) guesses = ['信号不够清晰，暂不猜测'];
+  var guessTxt = guesses.slice(0,2);
+
+  // 互动建议（基于身体线索）
+  var suggestions = [];
+  var hasTension = ['肩膀','下颌'].some(function(n){ var i=BODY_ANCHORS.findIndex(function(a){return a.name===n;}); return answers.body[i]===2; });
+  var hasSlow = answers.body[7]===2; // 整体能量明显
+  if (hasTension){
+    suggestions.push('先减少语言输入，给一个明确的、低压力的选择（比如「喝水还是出去走走」），而不是问「你怎么了」。');
+    suggestions.push('隔几分钟再回来，不用立刻解决。');
+  } else {
+    suggestions.push('用一个具体、可选择的问题确认（比如「要不要现在休息一下」），避免开放式提问。');
+    suggestions.push('如果 ta 不回应，可以先安静地待在一旁，不用反复追问。');
+  }
+
+  h += '<div class="share-card" id="shareCard">';
+  h += '<div class="va-mini" style="margin:0 auto 6px;">';
+  if (answers.va){
+    h += '<div class="dot" style="left:'+((answers.va.v+3)/6*120)+'px;top:'+((3-answers.va.a)/6*120)+'px;"></div>';
+  } else {
+    h += '<div class="dot" style="left:50%;top:50%;"></div>';
+  }
+  h += '</div>';
+  h += '<p class="center muted" style="font-size:11px;margin:0 0 12px;">状态位置 · 观察者视角</p>';
+
+  h += '<div class="obs-label">我观察到的线索</div><ul>';
+  obs.forEach(function(o){ h += '<li>'+o+'</li>'; });
+  h += '</ul>';
+
+  h += '<div class="obs-label" style="margin-top:12px;">我猜 ta 可能的状态（猜测，不是结论）</div><ul>';
+  guessTxt.forEach(function(g){ h += '<li>'+g+'</li>'; });
+  h += '</ul>';
+
+  h += '<div class="obs-label" style="margin-top:12px;">可以试试这样做</div><ul>';
+  suggestions.forEach(function(s){ h += '<li>'+s+'</li>'; });
+  h += '</ul>';
+
+  h += '<div class="declare">这是他人观察，不是 ta 的自我报告。如果 ta 愿意，请让 ta 自己测一次。</div>';
+  h += '</div>';
+
+  h += '<button class="btn primary" onclick="saveResult()">保存并生成分享链接</button>';
+  h += '<button class="btn ghost" onclick="downloadCard()">保存为图片</button>';
+  h += '<button class="btn ghost" onclick="goHome()">回到首页</button>';
+  return h;
+}
+
+// ================= 保存 & 分享 =================
+function genShareCode(){
+  return 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+}
+function saveResult(){
+  if (!cloud){ toast('云服务未连接，请稍后再试'); return; }
+  var code = genShareCode();
+  var payload = {
+    share_code: code,
+    mode: mode,
+    body_json: answers
+  };
+  cloud.database.from('results').insert(payload).select().then(function(res){
+    if (res.error){ toast('保存失败：'+ (res.error.message||'未知错误')); return; }
+    var url = location.origin + location.pathname + '?r=' + code;
+    // 复制到剪贴板
+    if (navigator.clipboard){
+      navigator.clipboard.writeText(url).then(function(){ toast('链接已复制，可转发给 ta'); }).catch(function(){ toast(url); });
+    } else {
+      toast(url);
+    }
+    showShareLink(url);
+  });
+}
+function showShareLink(url){
+  var body = document.getElementById('resultBody');
+  var linkBox = document.getElementById('shareLinkBox');
+  if (linkBox) linkBox.remove();
+  var d = document.createElement('div');
+  d.className = 'card'; d.id='shareLinkBox';
+  d.innerHTML = '<h2>分享链接已生成</h2><p class="muted">把下面链接发给 ta，或点「打开」查看。</p>'+
+    '<p style="word-break:break-all;font-size:13px;background:var(--brand-soft);padding:10px;border-radius:10px;">'+url+'</p>'+
+    '<button class="btn primary" onclick="window.open(\''+url+'\',\'_blank\')">打开查看</button>';
+  body.insertBefore(d, body.firstChild);
+  d.scrollIntoView({behavior:'smooth'});
+}
+
+// 下载卡片为图片（用 canvas 简单实现，或提示截图）
+function downloadCard(){
+  var card = document.getElementById('shareCard');
+  if (!card) return;
+  // 移动端引导截图，桌面端用 canvas
+  if (navigator.userAgent.match(/iPhone|Android|Mobile/)){
+    toast('请用手机截屏保存这张卡片');
+    return;
+  }
+  toast('请使用系统截图（Cmd+Shift+4）保存');
+}
+
+// ================= 分享链接读取 =================
+function loadShared(){
+  var m = location.search.match(/[?&]r=([a-zA-Z0-9]+)/);
+  if (!m) return;
+  var code = m[1];
+  if (!cloud){ toast('云服务未连接'); return; }
+  cloud.database.from('results').select('*').eq('share_code', code).maybeSingle().then(function(res){
+    if (res.error || !res.data){ toast('没找到这条分享记录'); return; }
+    var row = res.data;
+    answers = row.body_json;
+    mode = row.mode;
+    show('screen-result');
+    document.getElementById('topbar').classList.add('hidden');
+    var body = document.getElementById('resultBody');
+    body.innerHTML = (mode==='self' ? buildSelfResult() : buildOtherResult());
+    body.insertAdjacentHTML('afterbegin','<div class="card" style="border-left:4px solid var(--brand);"><p class="muted" style="margin:0;">📎 这是一条分享记录 · '+(mode==='self'?'自测快照':'他人观察')+' · '+ (new Date(row.created_at)).toLocaleString('zh-CN') +'</p></div>');
+  });
+}
+
+// ================= 工具 =================
+function toast(msg){
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._tm);
+  t._tm = setTimeout(function(){ t.classList.remove('show'); }, 2600);
+}
+
+// 返回按钮
+document.getElementById('btnBack').addEventListener('click', function(){
+  if (currentLayer>0){
+    currentLayer--;
+    renderLayer();
+  } else {
+    goHome();
+  }
+});
+
+// 启动
+loadShared();
+</script>
+</body>
+</html>
